@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Character AI Sandbox</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <!-- サイドバーオーバーレイ（モバイル用） -->
+        <div id="sidebar-overlay"></div>
+        
+        <!-- サイドバー：キャラクター一覧 -->
+        <aside id="sidebar">
+            <div class="sidebar-header">
+                <h1>🎭 Characters</h1>
+                <div style="display: flex; gap: 8px;">
+                    <button id="btn-new-char" class="btn-icon" title="新規作成">＋</button>
+                    <button id="sidebar-close" class="btn-icon" title="閉じる">✕</button>
+                </div>
+            </div>
+            <div id="character-list"></div>
+        </aside>
+
+        <!-- メインエリア -->
+        <main id="main-area">
+            <!-- 初期画面 -->
+            <div id="welcome-screen" class="screen active">
+                <div class="welcome-content">
+                    <h2>🎭 Character AI Sandbox</h2>
+                    <p>キャラクターを選択して会話を始めましょう</p>
+                    <button id="btn-start-new" class="btn-primary">＋ 新しいキャラクターを作成</button>
+                </div>
+            </div>
+
+            <!-- 会話画面（ADV風） -->
+            <div id="chat-screen" class="screen">
+                <header id="chat-header">
+                    <div class="header-left">
+                        <button id="menu-toggle" title="メニュー">☰</button>
+                        <div class="char-info">
+                            <span id="char-avatar" class="avatar">🎭</span>
+                            <div>
+                                <h2 id="char-name">キャラクター名</h2>
+                                <span id="char-status" class="status"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="header-actions">
+                        <button id="btn-edit-char" class="btn-icon" title="編集">✏️</button>
+                        <button id="btn-reset-chat" class="btn-icon" title="リセット">🔄</button>
+                        <button id="btn-delete-char" class="btn-icon" title="削除" style="color: var(--danger);">🗑️</button>
+                    </div>
+                </header>
+
+                <!-- シチュエーション表示 -->
+                <div id="situation-banner">
+                    <div class="situation-inner">
+                        <div id="datetime-display"></div>
+                        <div id="location-display"></div>
+                        <div id="situation-text"></div>
+                    </div>
+                </div>
+
+                <!-- 感情パラメータ表示 -->
+                <div id="emotion-panel">
+                    <div class="emotion-bar">
+                        <span class="emotion-label">❤️ 好感</span>
+                        <div class="bar-container"><div id="bar-affection" class="bar"></div></div>
+                        <span id="val-affection" class="emotion-value">50</span>
+                    </div>
+                    <div class="emotion-bar">
+                        <span class="emotion-label">⚡ 気分</span>
+                        <div class="bar-container"><div id="bar-tension" class="bar"></div></div>
+                        <span id="val-tension" class="emotion-value">50</span>
+                    </div>
+                    <div class="emotion-bar">
+                        <span class="emotion-label">🤝 信頼</span>
+                        <div class="bar-container"><div id="bar-trust" class="bar"></div></div>
+                        <span id="val-trust" class="emotion-value">50</span>
+                    </div>
+                </div>
+
+                <!-- ADV風ログ -->
+                <div id="adv-container">
+                    <div id="chat-log"></div>
+                </div>
+
+                <!-- 入力エリア -->
+                <div id="input-area">
+                    <div class="input-wrapper">
+                        <div class="input-row">
+                            <textarea id="user-input" placeholder="セリフや行動を入力..." rows="1"></textarea>
+                            <button id="btn-send" class="btn-primary" disabled>送信</button>
+                        </div>
+                        <div class="input-hint">💡 セリフも行動もそのまま入力できます（自動判別）</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- キャラクター編集画面 -->
+            <div id="edit-screen" class="screen">
+                <header class="edit-header">
+                    <button id="btn-back" class="btn-icon">←</button>
+                    <h2 id="edit-title">キャラクター編集</h2>
+                    <button id="btn-save-char" class="btn-primary">保存</button>
+                </header>
+
+                <div class="edit-content">
+                    <!-- テンプレート選択 -->
+                    <div id="template-section" class="edit-section">
+                        <h3>テンプレートから選択</h3>
+                        <div id="template-grid"></div>
+                    </div>
+
+                    <div class="divider"><span>または詳細をカスタマイズ</span></div>
+
+                    <!-- 基本設定 -->
+                    <div class="edit-section">
+                        <h3>基本情報</h3>
+                        <div class="form-group">
+                            <label>名前</label>
+                            <input type="text" id="edit-name" placeholder="キャラクターの名前">
+                        </div>
+                        <div class="form-group">
+                            <label>アバター絵文字</label>
+                            <input type="text" id="edit-avatar" placeholder="🎭" maxlength="2">
+                        </div>
+                        <div class="form-group">
+                            <label>年齢</label>
+                            <input type="text" id="edit-age" placeholder="例: 17歳">
+                        </div>
+                        <div class="form-group">
+                            <label>性別</label>
+                            <select id="edit-gender">
+                                <option value="female">女性</option>
+                                <option value="male">男性</option>
+                                <option value="other">その他</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 性格・設定 -->
+                    <div class="edit-section">
+                        <h3>性格・設定</h3>
+                        <div class="form-group">
+                            <label>性格</label>
+                            <textarea id="edit-personality" rows="3" placeholder="例: 明るく元気で、誰にでも優しい。"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>背景・設定</label>
+                            <textarea id="edit-background" rows="3" placeholder="例: 高校2年生。料理部に所属。"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>口調・話し方</label>
+                            <textarea id="edit-speech" rows="2" placeholder="例: 「〜だよね」「えへへ」が口癖。"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>ユーザーとの関係</label>
+                            <input type="text" id="edit-relationship" placeholder="例: クラスメイト、幼馴染など">
+                        </div>
+                    </div>
+
+                    <!-- 初期シチュエーション -->
+                    <div class="edit-section">
+                        <h3>初期シチュエーション</h3>
+                        <div class="form-group">
+                            <label>場所</label>
+                            <input type="text" id="edit-location" placeholder="例: 学校の教室">
+                        </div>
+                        <div class="form-group">
+                            <label>時間帯</label>
+                            <select id="edit-time">
+                                <option value="morning">朝</option>
+                                <option value="noon">昼</option>
+                                <option value="afternoon">放課後</option>
+                                <option value="evening">夕方</option>
+                                <option value="night">夜</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>状況説明</label>
+                            <textarea id="edit-situation" rows="2" placeholder="例: 放課後の教室で本を読んでいる。"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- 初期感情値 -->
+                    <div class="edit-section">
+                        <h3>初期感情パラメータ</h3>
+                        <div class="form-group">
+                            <label>好感度: <span id="init-affection-val">50</span></label>
+                            <input type="range" id="edit-init-affection" min="0" max="100" value="50">
+                        </div>
+                        <div class="form-group">
+                            <label>テンション: <span id="init-tension-val">50</span></label>
+                            <input type="range" id="edit-init-tension" min="0" max="100" value="50">
+                        </div>
+                        <div class="form-group">
+                            <label>信頼度: <span id="init-trust-val">50</span></label>
+                            <input type="range" id="edit-init-trust" min="0" max="100" value="50">
+                        </div>
+                    </div>
+
+                    <!-- 削除ボタン -->
+                    <div class="edit-section danger-zone" id="delete-section" style="display:none;">
+                        <h3>危険な操作</h3>
+                        <button id="btn-delete-edit" class="btn-danger">このキャラクターを削除</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ローディングオーバーレイ（未使用） -->
+    <div id="loading-overlay"></div>
+
+    <script src="app.js" type="module"></script>
+</body>
+</html>
