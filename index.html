@@ -34,8 +34,38 @@
                     <h2>🎭 Character AI Sandbox</h2>
                     <p>キャラクターを選択して会話を始めましょう</p>
                     <button id="btn-start-new" class="btn-primary">＋ 新しいキャラクターを作成</button>
+                    <button id="btn-open-settings" class="btn-secondary">⚙️ 設定</button>
                 </div>
             </div>
+
+            <!-- 設定画面 -->
+            <div id="settings-screen" class="screen">
+                <header class="edit-header">
+                    <button id="btn-settings-back" class="btn-icon">←</button>
+                    <h2>設定</h2>
+                    <button id="btn-save-settings" class="btn-primary">保存</button>
+                </header>
+                <div class="edit-content">
+                    <div class="edit-section">
+                        <h3>API設定</h3>
+                        <div class="form-group">
+                            <label>Gemini APIキー</label>
+                            <input type="password" id="settings-api-key" placeholder="AIzaSy...">
+                            <p class="form-hint">Google AI Studioで取得したAPIキーを入力してください。ブラウザに保存されます。</p>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="settings-show-key"> APIキーを表示する
+                            </label>
+                        </div>
+                    </div>
+                    <div class="edit-section" id="api-key-status">
+                        <h3>ステータス</h3>
+                        <p id="api-key-status-text">APIキーが設定されていません</p>
+                    </div>
+                </div>
+            </div>
+
 
             <!-- 会話画面（ADV風） -->
             <div id="chat-screen" class="screen">

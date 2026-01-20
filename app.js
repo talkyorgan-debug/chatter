@@ -3,11 +3,22 @@
 // ========================================
 
 // === 定数 ===
-const GEMINI_API_KEY = 'AIzaSyAK9Kfb54JfeSyWsuRG8lECWZekLcOt0wQ';
-const GEMINI_MODEL = 'gemini-3-flash-preview';
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+const GEMINI_MODEL = 'gemini-2.0-flash';
+const API_KEY_STORAGE_KEY = 'charAiSandbox_apiKey';
+
+// APIキーを取得（LocalStorageから）
+function getApiKey() {
+    return localStorage.getItem(API_KEY_STORAGE_KEY) || '';
+}
+
+// API URLを生成
+function getApiUrl() {
+    const apiKey = getApiKey();
+    return `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+}
 
 const STORAGE_KEY = 'charAiSandbox_v3';
+
 
 const TIME_DISPLAY = {
     morning: '朝 8:00',
@@ -146,24 +157,24 @@ function setupEventListeners() {
     $('#menu-toggle').addEventListener('click', openSidebar);
     $('#sidebar-close').addEventListener('click', closeSidebar);
     $('#sidebar-overlay').addEventListener('click', closeSidebar);
-    
+
     // 新規キャラクター作成
     $('#btn-new-char').addEventListener('click', () => {
         closeSidebar();
         openEditScreen(null);
     });
     $('#btn-start-new').addEventListener('click', () => openEditScreen(null));
-    
+
     // 編集画面
     $('#btn-back').addEventListener('click', goBack);
     $('#btn-save-char').addEventListener('click', saveCharacter);
     $('#btn-delete-edit').addEventListener('click', deleteCharacter);
-    
+
     // チャット画面
     $('#btn-edit-char').addEventListener('click', () => openEditScreen(state.currentCharId));
     $('#btn-reset-chat').addEventListener('click', resetConversation);
     $('#btn-delete-char').addEventListener('click', deleteCharacterFromChat);
-    
+
     // メッセージ送信
     $('#btn-send').addEventListener('click', sendMessage);
     $('#user-input').addEventListener('input', handleInputChange);
@@ -172,6 +183,14 @@ function setupEventListeners() {
             e.preventDefault();
             sendMessage();
         }
+    });
+
+    // 設定画面
+    $('#btn-open-settings').addEventListener('click', openSettingsScreen);
+    $('#btn-settings-back').addEventListener('click', () => showScreen('welcome-screen'));
+    $('#btn-save-settings').addEventListener('click', saveSettings);
+    $('#settings-show-key').addEventListener('change', (e) => {
+        $('#settings-api-key').type = e.target.checked ? 'text' : 'password';
     });
 }
 
@@ -192,7 +211,7 @@ function handleInputChange() {
     const input = $('#user-input');
     const btn = $('#btn-send');
     btn.disabled = !input.value.trim();
-    
+
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 100) + 'px';
 }
@@ -211,11 +230,42 @@ function goBack() {
     }
 }
 
+// === 設定画面 ===
+function openSettingsScreen() {
+    showScreen('settings-screen');
+    const apiKey = getApiKey();
+    $('#settings-api-key').value = apiKey;
+    $('#settings-show-key').checked = false;
+    $('#settings-api-key').type = 'password';
+    updateApiKeyStatus();
+}
+
+function saveSettings() {
+    const apiKey = $('#settings-api-key').value.trim();
+    localStorage.setItem(API_KEY_STORAGE_KEY, apiKey);
+    updateApiKeyStatus();
+    alert('設定を保存しました');
+    showScreen('welcome-screen');
+}
+
+function updateApiKeyStatus() {
+    const apiKey = getApiKey();
+    const statusText = $('#api-key-status-text');
+    if (apiKey) {
+        const maskedKey = apiKey.substring(0, 10) + '...' + apiKey.substring(apiKey.length - 4);
+        statusText.textContent = `✅ APIキーが設定されています: ${maskedKey}`;
+        statusText.style.color = 'var(--success)';
+    } else {
+        statusText.textContent = '❌ APIキーが設定されていません';
+        statusText.style.color = 'var(--danger)';
+    }
+}
+
 // === キャラクター一覧 ===
 function renderCharacterList() {
     const list = $('#character-list');
     list.innerHTML = '';
-    
+
     state.characters.forEach(char => {
         const div = document.createElement('div');
         div.className = `char-item ${char.id === state.currentCharId ? 'active' : ''}`;
@@ -238,7 +288,7 @@ function renderCharacterList() {
 function renderTemplates() {
     const grid = $('#template-grid');
     grid.innerHTML = '';
-    
+
     CHARACTER_TEMPLATES.forEach(template => {
         const div = document.createElement('div');
         div.className = 'template-card';
@@ -256,7 +306,7 @@ function selectTemplate(templateId) {
     $$('.template-card').forEach(card => {
         card.classList.toggle('selected', card.dataset.templateId === templateId);
     });
-    
+
     const template = CHARACTER_TEMPLATES.find(t => t.id === templateId);
     if (template) {
         fillEditForm(template);
@@ -266,16 +316,16 @@ function selectTemplate(templateId) {
 // === 編集画面 ===
 function openEditScreen(charId) {
     showScreen('edit-screen');
-    
+
     editingCharId = charId || null;
-    
+
     const isNew = !charId;
     $('#edit-title').textContent = isNew ? '新規キャラクター作成' : 'キャラクター編集';
     $('#delete-section').style.display = isNew ? 'none' : 'block';
     $('#template-section').style.display = isNew ? 'block' : 'none';
-    
+
     $$('.template-card').forEach(card => card.classList.remove('selected'));
-    
+
     if (charId) {
         const char = state.characters.find(c => c.id === charId);
         if (char) fillEditForm(char);
@@ -296,7 +346,7 @@ function fillEditForm(data) {
     $('#edit-location').value = data.location || '';
     $('#edit-time').value = data.time || 'afternoon';
     $('#edit-situation').value = data.situation || '';
-    
+
     const emotions = data.initEmotions || { affection: 50, tension: 50, trust: 50 };
     $('#edit-init-affection').value = emotions.affection;
     $('#edit-init-tension').value = emotions.tension;
@@ -342,7 +392,7 @@ function saveCharacter() {
         alert('名前を入力してください');
         return;
     }
-    
+
     const charData = {
         name,
         avatar: $('#edit-avatar').value || '🎭',
@@ -361,9 +411,9 @@ function saveCharacter() {
             trust: parseInt($('#edit-init-trust').value)
         }
     };
-    
+
     const existingIdx = editingCharId ? state.characters.findIndex(c => c.id === editingCharId) : -1;
-    
+
     if (existingIdx >= 0) {
         charData.id = editingCharId;
         state.characters[existingIdx] = charData;
@@ -371,13 +421,13 @@ function saveCharacter() {
         charData.id = 'char_' + Date.now();
         state.characters.push(charData);
     }
-    
+
     if (!state.emotions[charData.id]) {
         state.emotions[charData.id] = { ...charData.initEmotions };
     }
-    
+
     editingCharId = null;
-    
+
     saveState();
     renderCharacterList();
     selectCharacter(charData.id);
@@ -386,18 +436,18 @@ function saveCharacter() {
 // === キャラクター削除 ===
 function deleteCharacter() {
     if (!confirm('このキャラクターを削除しますか？\n会話履歴も全て削除されます。')) return;
-    
+
     const charId = editingCharId;
     state.characters = state.characters.filter(c => c.id !== charId);
     delete state.conversations[charId];
     delete state.emotions[charId];
-    
+
     if (state.currentCharId === charId) {
         state.currentCharId = null;
     }
-    
+
     editingCharId = null;
-    
+
     saveState();
     renderCharacterList();
     showScreen('welcome-screen');
@@ -405,13 +455,13 @@ function deleteCharacter() {
 
 function deleteCharacterFromChat() {
     if (!confirm('このキャラクターを削除しますか？\n会話履歴も全て削除されます。')) return;
-    
+
     const charId = state.currentCharId;
     state.characters = state.characters.filter(c => c.id !== charId);
     delete state.conversations[charId];
     delete state.emotions[charId];
     state.currentCharId = null;
-    
+
     saveState();
     renderCharacterList();
     showScreen('welcome-screen');
@@ -421,26 +471,26 @@ function deleteCharacterFromChat() {
 function selectCharacter(charId) {
     state.currentCharId = charId;
     const char = state.characters.find(c => c.id === charId);
-    
+
     if (!char) return;
-    
+
     $('#char-avatar').textContent = char.avatar;
     $('#char-name').textContent = char.name;
     $('#char-status').textContent = char.relationship || '';
-    
+
     const now = new Date();
     const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${TIME_DISPLAY[char.time] || char.time}`;
     $('#datetime-display').textContent = `📅 ${dateStr}`;
     $('#location-display').textContent = `📍 ${char.location || '不明な場所'}`;
     $('#situation-text').textContent = char.situation || '特に何も起きていない。';
-    
+
     if (!state.emotions[charId]) {
         state.emotions[charId] = { ...char.initEmotions };
     }
     updateEmotionDisplay();
-    
+
     renderConversation();
-    
+
     saveState();
     renderCharacterList();
     showScreen('chat-screen');
@@ -449,12 +499,12 @@ function selectCharacter(charId) {
 // === 感情パラメータ表示 ===
 function updateEmotionDisplay() {
     const emotions = state.emotions[state.currentCharId] || { affection: 50, tension: 50, trust: 50 };
-    
+
     ['affection', 'tension', 'trust'].forEach(emotion => {
         const value = emotions[emotion];
         const bar = $(`#bar-${emotion}`);
         const valSpan = $(`#val-${emotion}`);
-        
+
         bar.style.width = value + '%';
         bar.className = 'bar ' + (value < 30 ? 'low' : value < 70 ? 'medium' : 'high');
         valSpan.textContent = value;
@@ -464,7 +514,7 @@ function updateEmotionDisplay() {
 // === 会話リセット ===
 function resetConversation() {
     if (!confirm('会話履歴をリセットしますか？\n感情パラメータも初期値に戻ります。')) return;
-    
+
     const char = state.characters.find(c => c.id === state.currentCharId);
     if (char) {
         state.conversations[state.currentCharId] = [];
@@ -479,12 +529,12 @@ function resetConversation() {
 function renderConversation() {
     const log = $('#chat-log');
     const messages = state.conversations[state.currentCharId] || [];
-    
+
     log.innerHTML = '';
     messages.forEach(msg => {
         appendMessage(msg.role, msg.content, msg.inputType, msg.timestamp, false);
     });
-    
+
     scrollToBottom();
 }
 
@@ -492,14 +542,14 @@ function appendMessage(role, content, msgInputType, timestamp, animate = true) {
     const log = $('#chat-log');
     const char = state.characters.find(c => c.id === state.currentCharId);
     const div = document.createElement('div');
-    
+
     const time = timestamp ? new Date(timestamp).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
-    
+
     if (role === 'user') {
         const isAction = msgInputType === 'action';
         const typeLabel = isAction ? '🎬 行動' : '💬 セリフ';
         const typeClass = isAction ? 'action' : 'dialogue';
-        
+
         div.className = `adv-entry user ${typeClass}`;
         div.innerHTML = `
             <div class="entry-label">${typeLabel}</div>
@@ -519,7 +569,7 @@ function appendMessage(role, content, msgInputType, timestamp, animate = true) {
         `;
         log.appendChild(div);
         scrollToBottom();
-        
+
         // タイピングアニメーション
         if (animate && (parsed.narration || parsed.dialogue)) {
             typeWriterEffect(div, parsed.narration, parsed.dialogue);
@@ -541,11 +591,11 @@ async function typeWriterEffect(container, narration, dialogue) {
     const narrationEl = container.querySelector('.narration');
     const dialogueEl = container.querySelector('.dialogue');
     const speed = 25; // ミリ秒/文字
-    
+
     // カーソル要素を作成
     const cursor = document.createElement('span');
     cursor.className = 'typing-cursor';
-    
+
     // 地の文をタイプ
     if (narration) {
         narrationEl.appendChild(cursor);
@@ -554,7 +604,7 @@ async function typeWriterEffect(container, narration, dialogue) {
     } else {
         narrationEl.style.display = 'none';
     }
-    
+
     // セリフをタイプ（「」込みで）
     if (dialogue) {
         dialogueEl.appendChild(cursor);
@@ -564,7 +614,7 @@ async function typeWriterEffect(container, narration, dialogue) {
     } else {
         dialogueEl.style.display = 'none';
     }
-    
+
     // 完了したらtypingクラスを削除
     container.classList.remove('typing');
 }
@@ -592,7 +642,7 @@ function typeText(element, text, speed, cursor) {
 function showTypingBubble() {
     const log = $('#chat-log');
     const char = state.characters.find(c => c.id === state.currentCharId);
-    
+
     const bubble = document.createElement('div');
     bubble.className = 'typing-bubble';
     bubble.id = 'typing-bubble';
@@ -604,7 +654,7 @@ function showTypingBubble() {
             <span></span>
         </div>
     `;
-    
+
     log.appendChild(bubble);
     scrollToBottom();
 }
@@ -619,13 +669,13 @@ function hideTypingBubble() {
 
 function parseCharacterResponse(content) {
     const dialogueMatch = content.match(/「([^」]+)」/);
-    
+
     if (dialogueMatch) {
         const dialogue = dialogueMatch[1];
         const narration = content.replace(/「[^」]+」/g, '').trim();
         return { narration, dialogue };
     }
-    
+
     return { narration: content, dialogue: '' };
 }
 
@@ -646,7 +696,7 @@ function detectInputType(message) {
     if (/^「.+」$/.test(message.trim())) {
         return 'dialogue';
     }
-    
+
     // 行動を示すパターン
     const actionPatterns = [
         /^[\*\*].+[\*\*]$/, // **行動**
@@ -658,7 +708,7 @@ function detectInputType(message) {
         /に.+(近づく|向かう|座る|立つ)/,
         /^.+(しながら|しつつ)/,
     ];
-    
+
     // セリフを示すパターン  
     const dialoguePatterns = [
         /^「/,    // 「で始まる
@@ -666,21 +716,21 @@ function detectInputType(message) {
         /[\?？\!！]$/,  // 疑問符・感嘆符で終わる（話しかけている可能性）
         /^(おはよう|こんにちは|こんばんは|ありがとう|ごめん|すみません|ねえ|あの|えっと)/i,
     ];
-    
+
     // セリフパターンにマッチするか
     for (const pattern of dialoguePatterns) {
         if (pattern.test(message)) {
             return 'dialogue';
         }
     }
-    
+
     // 行動パターンにマッチするか
     for (const pattern of actionPatterns) {
         if (pattern.test(message)) {
             return 'action';
         }
     }
-    
+
     // デフォルトはセリフ（会話が主なので）
     return 'dialogue';
 }
@@ -689,35 +739,35 @@ function detectInputType(message) {
 async function sendMessage() {
     const input = $('#user-input');
     const message = input.value.trim();
-    
+
     if (!message || !state.currentCharId) return;
-    
+
     const char = state.characters.find(c => c.id === state.currentCharId);
     if (!char) return;
-    
+
     // 入力タイプを自動判別
     const detectedType = detectInputType(message);
-    
+
     const timestamp = Date.now();
     if (!state.conversations[state.currentCharId]) {
         state.conversations[state.currentCharId] = [];
     }
-    
+
     state.conversations[state.currentCharId].push({
         role: 'user',
         content: message,
         inputType: detectedType,
         timestamp
     });
-    
+
     appendMessage('user', message, detectedType, timestamp);
     input.value = '';
     $('#btn-send').disabled = true;
     input.style.height = 'auto';
-    
+
     // タイピングバブル表示
     showTypingBubble();
-    
+
     await generateResponse(char, message, detectedType);
 }
 
@@ -726,7 +776,7 @@ async function generateResponse(char, userMessage, userInputType) {
     try {
         const emotions = state.emotions[state.currentCharId];
         const history = state.conversations[state.currentCharId] || [];
-        
+
         // 直近の会話履歴（最新のユーザー入力は除く）
         const recentHistory = history.slice(-7, -1);
         const historyText = recentHistory.map(m => {
@@ -738,10 +788,10 @@ async function generateResponse(char, userMessage, userInputType) {
             }
             return `[${char.name}] ${m.content}`;
         }).join('\n\n');
-        
+
         const prompt = buildPrompt(char, emotions, historyText, userMessage, userInputType);
-        
-        const response = await fetch(API_URL, {
+
+        const response = await fetch(getApiUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -754,17 +804,17 @@ async function generateResponse(char, userMessage, userInputType) {
                 }
             })
         });
-        
+
         const data = await response.json();
-        
+
         // タイピングバブル削除
         hideTypingBubble();
-        
+
         if (!response.ok) {
             const errorMsg = data.error?.message || `HTTP ${response.status}`;
             throw new Error(errorMsg);
         }
-        
+
         let aiResponse = '';
         if (data.candidates && data.candidates.length > 0) {
             const candidate = data.candidates[0];
@@ -772,32 +822,32 @@ async function generateResponse(char, userMessage, userInputType) {
                 aiResponse = candidate.content.parts.map(p => p.text || '').join('');
             }
         }
-        
+
         if (!aiResponse) {
             throw new Error('Empty response');
         }
-        
+
         const { cleanResponse, emotionChanges } = extractEmotionChanges(aiResponse);
-        
+
         if (emotionChanges) {
             updateEmotions(emotionChanges);
         }
-        
+
         const timestamp = Date.now();
         state.conversations[state.currentCharId].push({
             role: 'character',
             content: cleanResponse,
             timestamp
         });
-        
+
         appendMessage('character', cleanResponse, null, timestamp);
         saveState();
-        
+
     } catch (error) {
         hideTypingBubble();
         console.error('AI Response Error:', error);
         appendMessage('character', `（エラーが発生しました: ${error.message}）`, null, Date.now());
-        
+
         const history = state.conversations[state.currentCharId];
         if (history && history.length > 0 && history[history.length - 1].role === 'user') {
             history.pop();
@@ -809,14 +859,14 @@ async function generateResponse(char, userMessage, userInputType) {
 function buildPrompt(char, emotions, historyText, userMessage, userInputType) {
     const emotionLevel = (val) => val < 30 ? '低' : val > 70 ? '高' : '中';
     const inputTypeDesc = userInputType === 'action' ? '行動' : 'セリフ';
-    
+
     // 感情に応じた態度のヒント
     let moodHint = '';
     if (emotions.affection >= 70) moodHint = '（好意的で親しみを込めて）';
     else if (emotions.affection <= 30) moodHint = '（よそよそしく）';
     if (emotions.tension >= 70) moodHint += '（テンション高め）';
     else if (emotions.tension <= 30) moodHint += '（落ち着いた様子）';
-    
+
     return `[${char.name}を演じろ]${moodHint}
 ・${char.age || '?'}、${char.personality}
 ・口調: ${char.speech}
@@ -843,10 +893,10 @@ function extractEmotionChanges(response) {
         /\[感情[：:]\s*好感度([+-]?\d+)[,、]\s*テンション([+-]?\d+)[,、]\s*信頼度([+-]?\d+)\]/,
         /\[好感度([+-]?\d+)[,、\s]+テンション([+-]?\d+)[,、\s]+信頼度([+-]?\d+)\]/
     ];
-    
+
     let match = null;
     let cleanResponse = response;
-    
+
     for (const regex of patterns) {
         match = response.match(regex);
         if (match) {
@@ -854,9 +904,9 @@ function extractEmotionChanges(response) {
             break;
         }
     }
-    
+
     let emotionChanges = null;
-    
+
     if (match) {
         emotionChanges = {
             affection: parseInt(match[1]) || 0,
@@ -864,17 +914,17 @@ function extractEmotionChanges(response) {
             trust: parseInt(match[3]) || 0
         };
     }
-    
+
     return { cleanResponse, emotionChanges };
 }
 
 function updateEmotions(changes) {
     const emotions = state.emotions[state.currentCharId];
-    
+
     ['affection', 'tension', 'trust'].forEach(emotion => {
         emotions[emotion] = Math.max(0, Math.min(100, emotions[emotion] + (changes[emotion] || 0)));
     });
-    
+
     updateEmotionDisplay();
 }
 
